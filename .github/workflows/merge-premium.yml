@@ -1,0 +1,36 @@
+name: merge-premium
+on:
+  workflow_run:
+    workflows: ["scrape-premium"]
+    types: [completed]
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # ↓ 新しく届いた CSV をダウンロード
+      - uses: actions/download-artifact@v4
+        with:
+          name: premium-log
+          path: tmp_csv
+
+      # ↓ 既存 premium_log.csv に追記（無ければ新規作成）
+      - name: Append
+        run: |
+          FILE=$(ls tmp_csv | head -n 1)
+          if [ -f premium_log.csv ]; then
+            tail -n +2 "tmp_csv/$FILE" >> premium_log.csv
+          else
+            mv "tmp_csv/$FILE" premium_log.csv
+          fi
+
+      # ↓ 変更を push
+      - name: Commit & push
+        run: |
+          git config user.name  "github-actions"
+          git config user.email "actions@github.com"
+          git add premium_log.csv
+          git commit -m "auto: append premium data"
+          git push
